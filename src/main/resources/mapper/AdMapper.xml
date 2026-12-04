@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.yuk1.rtbsys.mapper.AdMapper">
+
+    <select id="findCandidates" resultType="com.yuk1.rtbsys.entity.Ad">
+        SELECT a.id, a.advertiser_id, a.title, a.creative_url, a.category_code,
+               a.bid, a.daily_budget, a.status, a.created_at, a.updated_at
+        FROM ad a
+        <if test="region != null and region != ''">
+            JOIN ad_target t1 ON t1.ad_id = a.id AND t1.dim_type = 1 AND t1.dim_value = #{region}
+        </if>
+        <if test="ageBracket != null and ageBracket != ''">
+            JOIN ad_target t2 ON t2.ad_id = a.id AND t2.dim_type = 2 AND t2.dim_value = #{ageBracket}
+        </if>
+        <if test="gender != null and gender != ''">
+            JOIN ad_target t3 ON t3.ad_id = a.id AND t3.dim_type = 3 AND t3.dim_value = #{gender}
+        </if>
+        <if test="interests != null and interests != ''">
+            JOIN ad_target t4 ON t4.ad_id = a.id AND t4.dim_type = 4 AND t4.dim_value = #{interests}
+        </if>
+        WHERE a.status = 1
+        ORDER BY a.bid DESC, RAND()
+    </select>
+
+</mapper>
