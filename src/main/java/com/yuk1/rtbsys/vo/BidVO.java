@@ -16,7 +16,4 @@ public class BidVO {
 
     /** 本次二价实际扣费（元） */
     private BigDecimal payPrice;
-
-    /** 扣费后今日剩余预算（元） */
-    private BigDecimal remainBudget;
 }
