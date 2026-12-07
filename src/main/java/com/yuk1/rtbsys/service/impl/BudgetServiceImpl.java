@@ -12,6 +12,15 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 
+/**
+ * 基于 Redis + Lua 脚本的广告日预算原子扣减实现。
+ *
+ * <p>设计要点：
+ * <ul>
+ *   <li>按自然日（{@code yyyyMMdd}）分桶，跨天自动启用新预算额度；</li>
+ *   <li>金额在 Redis 内统一以整数「分」存储（配合 Lua 原子执行），消除浮点误差并杜绝并发超扣。</li>
+ * </ul>
+ */
 @Service
 @RequiredArgsConstructor
 public class BudgetServiceImpl implements BudgetService {
@@ -21,7 +30,7 @@ public class BudgetServiceImpl implements BudgetService {
      * KEYS[1] = budget:{adId}:{date} 剩余预算(分)
      * KEYS[2] = spent:{adId}:{date}  累计消耗(分)
      * ARGV[1] = 本次扣减额(分)
-     * ARGV[2] = 日预算(分)，key 缺失时用于播种
+     * ARGV[2] = 日预算(分)，key 缺失时用于播种（设 172800 秒即 48 小时 TTL 自动过期历史分桶）
      * 返回：1 = 扣减成功；0 = 余额不足（含播种后仍不足）
      */
     private static final String DEDUCT_LUA = """
@@ -58,14 +67,17 @@ public class BudgetServiceImpl implements BudgetService {
         return result != null && result == 1;
     }
 
+    /** 构造当日剩余预算 Redis Key：{@code budget:{adId}:{yyyyMMdd}} */
     private String budgetKey(Long adId, String date) {
         return "budget:" + adId + ":" + date;
     }
 
+    /** 构造当日累计消耗 Redis Key：{@code spent:{adId}:{yyyyMMdd}} */
     private String spentKey(Long adId, String date) {
         return "spent:" + adId + ":" + date;
     }
 
+    /** 将金额从「元」无损换算为整数「分」（小数点右移两位），供 Redis Lua 整数算术使用 */
     private static long toCent(BigDecimal value) {
         return value.movePointRight(2).longValue();
     }
